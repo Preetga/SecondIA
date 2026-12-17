@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -9,12 +8,15 @@ pipeline {
 
     stages {
 
+        // 1. Checkout source code from GitHub
         stage('Checkout') {
             steps {
+                echo 'Checking out source code from GitHub'
                 checkout scm
             }
         }
 
+        // 2. Build Maven project and run tests
         stage('Build & Test') {
             steps {
                 echo 'Building Maven project and running tests'
@@ -22,6 +24,7 @@ pipeline {
             }
         }
 
+        // 3. Perform SonarQube analysis
         stage('SonarQube Analysis') {
             steps {
                 echo 'Running SonarQube analysis'
@@ -32,6 +35,7 @@ pipeline {
             }
         }
 
+        // 4. Build Docker image
         stage('Build Docker Image') {
             steps {
                 echo 'Building Docker image'
@@ -42,19 +46,22 @@ pipeline {
             }
         }
 
+        // 5. Login and push images to Docker Hub
         stage('Push to Docker Hub') {
             steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-creds',
-                    usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_PASS'
-                )]) {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-creds',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS'
+                    )
+                ]) {
                     bat '''
                         @echo off
 
                         echo Logging in to Docker Hub...
 
-                        echo %DOCKER_PASS% | docker login -u %DOCKER_USER% --password-stdin
+                        powershell -NoProfile -NonInteractive -Command "$env:DOCKER_PASS | docker login --username $env:DOCKER_USER --password-stdin"
 
                         if errorlevel 1 exit /b 1
 
@@ -79,7 +86,9 @@ pipeline {
         }
     }
 
+    // 6. Post-build actions
     post {
+
         success {
             echo 'SUCCESS: Maven, SonarQube, Docker Build and Docker Hub Push completed!'
         }
